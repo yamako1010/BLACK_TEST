@@ -9,6 +9,7 @@ const elements = {
   questionText: document.getElementById("question-text"),
   optionsContainer: document.getElementById("options-container"),
   questionCount: document.getElementById("question-count"),
+  timerValue: document.getElementById("timer-value"),
   resultCard: document.getElementById("result-card"),
   resultIcon: document.getElementById("result-icon"),
   blackJobTitle: document.getElementById("black-job-title"),
@@ -17,6 +18,8 @@ const elements = {
   whiteJobText: document.getElementById("white-job-text"),
   restartButton: document.getElementById("restart-button"),
 };
+
+const QUESTION_TIME_LIMIT = 30;
 
 const questions = [
   {
@@ -149,7 +152,16 @@ const iconColors = {
 const state = {
   currentQuestionIndex: 0,
   scores: {},
+  timerId: null,
+  timeLeft: QUESTION_TIME_LIMIT,
 };
+
+function clearTimer() {
+  if (state.timerId !== null) {
+    window.clearInterval(state.timerId);
+    state.timerId = null;
+  }
+}
 
 function showScreen(target) {
   Object.values(screens).forEach((screenElement) => {
@@ -162,8 +174,13 @@ function showScreen(target) {
 }
 
 function resetState() {
+  clearTimer();
   state.currentQuestionIndex = 0;
   state.scores = {};
+  state.timeLeft = QUESTION_TIME_LIMIT;
+  if (elements.timerValue) {
+    elements.timerValue.textContent = QUESTION_TIME_LIMIT;
+  }
 }
 
 function generateIcon(job) {
@@ -188,10 +205,15 @@ function updateQuestionUI() {
     button.addEventListener("click", () => handleAnswer(option.job));
     elements.optionsContainer.appendChild(button);
   });
+
+  startTimer();
 }
 
 function handleAnswer(job) {
-  state.scores[job] = (state.scores[job] || 0) + 1;
+  clearTimer();
+  if (job) {
+    state.scores[job] = (state.scores[job] || 0) + 1;
+  }
   state.currentQuestionIndex += 1;
 
   if (state.currentQuestionIndex >= questions.length) {
@@ -223,6 +245,7 @@ function resolveBlackJob() {
 }
 
 function showResult() {
+  clearTimer();
   const blackJob = resolveBlackJob();
   const result = diagnosisMap[blackJob];
   const whiteJobs = result.whiteJobs.join(" / ");
@@ -258,3 +281,34 @@ elements.restartButton.addEventListener("click", () => {
 
 resetState();
 showScreen("start");
+
+function startTimer() {
+  clearTimer();
+  state.timeLeft = QUESTION_TIME_LIMIT;
+  if (elements.timerValue) {
+    elements.timerValue.textContent = state.timeLeft;
+  }
+
+  state.timerId = window.setInterval(() => {
+    state.timeLeft -= 1;
+    if (elements.timerValue) {
+      elements.timerValue.textContent = Math.max(state.timeLeft, 0);
+    }
+
+    if (state.timeLeft <= 0) {
+      clearTimer();
+      handleTimeout();
+    }
+  }, 1000);
+}
+
+function handleTimeout() {
+  state.currentQuestionIndex += 1;
+
+  if (state.currentQuestionIndex >= questions.length) {
+    showResult();
+    return;
+  }
+
+  updateQuestionUI();
+}
